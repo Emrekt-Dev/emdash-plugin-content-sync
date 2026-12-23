@@ -44,3 +44,7 @@ If a pull fails, use the **Restore** tab with that backup file.
 - The token is stored unencrypted in your local database.
 - Large sites on Cloudflare can hit Worker limits during export.
 - Tested with EmDash 1.8.0. It relies on EmDash's internal tables, so test it again after upgrading.
+
+## License
+
+[MIT](LICENSE)

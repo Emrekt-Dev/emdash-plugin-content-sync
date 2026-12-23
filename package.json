@@ -1,6 +1,7 @@
 {
 	"name": "emdash-plugin-content-sync",
 	"version": "0.1.0",
+	"license": "MIT",
 	"private": true,
 	"type": "module",
 	"description": "Pull another EmDash site over your local one, with a backup first.",
