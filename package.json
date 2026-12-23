@@ -1,0 +1,20 @@
+{
+	"name": "emdash-plugin-content-sync",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"description": "Pull another EmDash site over your local one, with a backup first.",
+	"main": "./src/index.mjs",
+	"exports": {
+		".": "./src/index.mjs",
+		"./api": "./src/api.ts",
+		"./admin": "./src/admin.tsx"
+	},
+	"peerDependencies": {
+		"astro": ">=5",
+		"emdash": "*",
+		"kysely": "*",
+		"@cloudflare/kumo": "^2.19.0",
+		"react": "^18.0.0 || ^19.0.0"
+	}
+}
