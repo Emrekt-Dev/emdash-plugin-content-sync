@@ -7,9 +7,11 @@
  */
 import { definePlugin } from "emdash";
 
-export const PLUGIN_ID = "content-sync";
+import { hasSiteKey, moveOldToken, PLUGIN_ID, secretState, TOKEN, writeSecret } from "./secrets.mjs";
+
+export { PLUGIN_ID };
 const DISPLAY_NAME = "Content Sync";
-const VERSION = "0.1.0";
+const VERSION = "0.1.1";
 
 const ADMIN_ENTRY = "emdash-plugin-content-sync/admin";
 const PAGES = [{ path: "/sync", label: DISPLAY_NAME, icon: "download" }];
@@ -52,9 +54,7 @@ export function createPlugin() {
 		version: VERSION,
 		admin: { entry: ADMIN_ENTRY, pages: PAGES },
 		routes: {
-			// GET -> { remoteUrl, hasToken }, POST { remoteUrl, token? }. The token is never sent back.
-			// It is stored unencrypted in the local database: EmDash's `secret` settings need
-			// EMDASH_ENCRYPTION_KEY, which this project's dev worker does not receive.
+			// GET -> { remoteUrl, hasToken, tokenState, siteKey }, POST { remoteUrl, token? }. The token is never sent back.
 			settings: {
 				permission: "plugins:manage",
 				handler: async (ctx) => {
@@ -62,11 +62,15 @@ export function createPlugin() {
 						const input = ctx.input && typeof ctx.input === "object" ? ctx.input : {};
 						const url = String(input.remoteUrl ?? "").trim();
 						await ctx.kv.set("settings:remoteUrl", url ? new URL(url).origin : "");
-						if (input.token) await ctx.kv.set("settings:token", String(input.token).trim());
+						if (input.token) await writeSecret(ctx.kv, TOKEN, String(input.token).trim());
 					}
+					await moveOldToken(ctx.kv);
+					const tokenState = await secretState(ctx.kv, TOKEN);
 					return {
 						remoteUrl: (await ctx.kv.get("settings:remoteUrl")) ?? "",
-						hasToken: Boolean(await ctx.kv.get("settings:token")),
+						hasToken: tokenState !== "none",
+						tokenState,
+						siteKey: await hasSiteKey(),
 					};
 				},
 			},

@@ -4,9 +4,10 @@
  * or a token before this runs.
  */
 import type { APIRoute } from "astro";
-import { getPluginSetting } from "emdash";
+import { getPluginSetting, OptionsRepository } from "emdash";
 
 import { emptySite } from "./empty";
+import { moveOldToken, PLUGIN_ID, readSecret, TOKEN } from "./secrets.mjs";
 
 export const prerender = false;
 
@@ -16,6 +17,19 @@ const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const REMOTE_PATHS = /^(capabilities|exports(\/[A-Za-z0-9]+(\/(advance|manifest|files\/[A-Za-z0-9_./-]+))?)?)$/;
 
 const fail = (status: number, message: string) => Response.json({ error: { message } }, { status });
+
+// The route has no plugin context, so this is the plugin's key-value store by hand.
+function pluginKv(db: any) {
+	const options = new OptionsRepository(db);
+	const name = (key: string) => `plugin:${PLUGIN_ID}:${key}`;
+	return {
+		get: (key: string) => options.get(name(key)),
+		set: (key: string, value: unknown) => options.set(name(key), value),
+		delete: (key: string) => options.delete(name(key)),
+		compareAndSet: (key: string, revision: string | null, value: unknown) =>
+			options.compareAndSet(name(key), revision, value),
+	};
+}
 
 const handle: APIRoute = async ({ params, request, url, locals }) => {
 	if (!import.meta.env.DEV || !LOCAL_HOSTS.has(url.hostname)) {
@@ -44,7 +58,14 @@ const handle: APIRoute = async ({ params, request, url, locals }) => {
 		const path = url.searchParams.get("path") ?? "";
 		if (!REMOTE_PATHS.test(path) || path.includes("..")) return fail(400, "That remote call is not allowed.");
 		const base = await getPluginSetting<string>("content-sync", "remoteUrl");
-		const token = await getPluginSetting<string>("content-sync", "token");
+		let token: string;
+		try {
+			const kv = pluginKv(emdash.db);
+			await moveOldToken(kv);
+			token = await readSecret(kv, TOKEN);
+		} catch {
+			return fail(400, "The saved API token cannot be read. Enter it again.");
+		}
 		if (!base || !token) return fail(400, "Save the site address and API token first.");
 		const remote = new URL(base);
 		if (remote.protocol !== "https:" && !LOCAL_HOSTS.has(remote.hostname)) {

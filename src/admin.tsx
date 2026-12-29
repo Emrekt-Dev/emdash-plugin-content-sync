@@ -7,7 +7,15 @@ import { backupLocal, downloadRemote, readBackup, replaceLocal } from "./sync.mj
 
 const SETTINGS = "/_emdash/api/plugins/content-sync/settings";
 
-async function settings(body?: object): Promise<{ remoteUrl: string; hasToken: boolean }> {
+// What to say under a token field once one is saved.
+const SAVED_TOKEN: Record<string, string> = {
+	site: "A token is saved and encrypted. Leave empty to keep it.",
+	own: "A token is saved and encrypted. Add EMDASH_ENCRYPTION_KEY to the site to keep the key out of the database. Leave empty to keep it.",
+	plain: "A token is saved but could not be encrypted. Check EMDASH_ENCRYPTION_KEY. Leave empty to keep it.",
+	unreadable: "The saved token cannot be read with this site’s encryption key. Enter it again.",
+};
+
+async function settings(body?: object): Promise<{ remoteUrl: string; hasToken: boolean; tokenState: string; siteKey: boolean }> {
 	const res = await apiFetch(
 		SETTINGS,
 		body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined,
@@ -31,6 +39,8 @@ function SyncPage() {
 	const [remoteUrl, setRemoteUrl] = React.useState("");
 	const [token, setToken] = React.useState("");
 	const [hasToken, setHasToken] = React.useState(false);
+	const [tokenState, setTokenState] = React.useState("none");
+	const [siteKey, setSiteKey] = React.useState(true);
 	const [status, setStatus] = React.useState("");
 	const [progress, setProgress] = React.useState<[number, number] | null>(null);
 	const [error, setError] = React.useState("");
@@ -48,7 +58,7 @@ function SyncPage() {
 
 	React.useEffect(() => {
 		settings().then(
-			(s) => (setRemoteUrl(s.remoteUrl), setHasToken(s.hasToken)),
+			(s) => (setRemoteUrl(s.remoteUrl), setHasToken(s.hasToken), setTokenState(s.tokenState), setSiteKey(s.siteKey)),
 			(e) => setError(e.message),
 		);
 	}, []);
@@ -136,7 +146,7 @@ function SyncPage() {
 
 			<Surface style={card}>
 				<Input label="Site to pull from" placeholder="https://example.com" value={remoteUrl} onChange={(e) => setRemoteUrl(e.target.value)} />
-				<Input label={hasToken ? "API token (saved; type to replace)" : "API token"} type="password" autoComplete="off" placeholder={hasToken ? "••••••••••••••••" : ""} value={token} onChange={(e) => setToken(e.target.value)} />
+				<Input label="API token" description={SAVED_TOKEN[tokenState] ?? (siteKey ? undefined : "Add EMDASH_ENCRYPTION_KEY to the project to keep the key out of the database.")} type="password" autoComplete="off" placeholder={hasToken ? "••••••••••••••••" : ""} value={token} onChange={(e) => setToken(e.target.value)} />
 				<Text>Create the token on that site with only the “Site Export” permission.</Text>
 				<div>
 					<Button
@@ -146,6 +156,8 @@ function SyncPage() {
 								const s = await settings({ remoteUrl, token });
 								setRemoteUrl(s.remoteUrl);
 								setHasToken(s.hasToken);
+								setTokenState(s.tokenState);
+								setSiteKey(s.siteKey);
 								setToken("");
 								setStatus("Saved.");
 							})

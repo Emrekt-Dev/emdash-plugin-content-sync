@@ -29,6 +29,18 @@ export default defineConfig({
 
 It also needs `kysely` installed: `pnpm add kysely`.
 
+## Encryption key
+
+The API token is encrypted in the database with no setup: the plugin makes its own key. That key is in the same database, so anyone who can read all of it, or a full backup, can decrypt the token. To keep the key outside the database, add `EMDASH_ENCRYPTION_KEY` to your site. Make one with:
+
+```sh
+npx emdash secrets generate
+```
+
+Put it in the project's `.env`. A project with a `cloudflare.config.ts` also needs `EMDASH_ENCRYPTION_KEY: bindings.secret()` in its `env`.
+
+Tokens already saved move to your key the next time the plugin reads them. Keep the key: a token encrypted with a lost or replaced key has to be entered again.
+
 ## Use
 
 1. On the other site, create an API token with only the **Site Export** permission.
@@ -41,7 +53,7 @@ If a pull fails, use the **Restore** tab with that backup file.
 
 - It does not merge, and there is no Push.
 - Users, secrets and plugin data are not copied.
-- The token is stored unencrypted in your local database.
+- The token is never sent back to the browser. It is encrypted in your local database (see [Encryption key](#encryption-key)).
 - Large sites on Cloudflare can hit Worker limits during export.
 - Tested with EmDash 1.8.0. It relies on EmDash's internal tables, so test it again after upgrading.
 
